@@ -1,0 +1,8 @@
+name: clan_me
+version: '1.0.0'
+main: me.clan.plugin.ClanMePlugin
+api-version: '1.21'
+description: Server analytics dashboard by clan.me
+authors:
+  - clan.me
+website: https://clan.me
