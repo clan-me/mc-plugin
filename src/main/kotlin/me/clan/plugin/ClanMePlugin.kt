@@ -15,6 +15,9 @@ class ClanMePlugin : JavaPlugin() {
         instance = this
         saveDefaultConfig()
 
+        // Join notice is independent of heartbeat — always register it
+        server.pluginManager.registerEvents(JoinNoticeListener(this), this)
+
         val token = config.getString("plugin_token", "").orEmpty().trim()
         if (token.isBlank() || token == "YOUR_PLUGIN_TOKEN_HERE") {
             logger.warning("====================================")
@@ -36,7 +39,7 @@ class ClanMePlugin : JavaPlugin() {
         val alerts   = InGameAlertManager(this)
         val client   = HeartbeatClient(ingestUrl, logger)
 
-        // Register all event listeners
+        // Register heartbeat-dependent event listeners
         server.pluginManager.registerEvents(sessions, this)
         server.pluginManager.registerEvents(deaths, this)
         server.pluginManager.registerEvents(chat, this)
