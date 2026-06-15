@@ -5,6 +5,19 @@ import kotlinx.serialization.Serializable
 const val SCHEMA_VERSION = 1
 
 @Serializable
+data class HeartbeatResponse(
+    val ok: Boolean = false,
+    val in_game_alerts: List<InGameAlert> = emptyList()
+)
+
+@Serializable
+data class InGameAlert(
+    val type: String,
+    val message: String,
+    val color: String = "yellow"
+)
+
+@Serializable
 data class HeartbeatPayload(
     val plugin_token: String,
     val schema_version: Int = SCHEMA_VERSION,

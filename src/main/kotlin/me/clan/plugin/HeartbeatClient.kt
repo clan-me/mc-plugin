@@ -1,6 +1,7 @@
 package me.clan.plugin
 
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import java.net.URI
 import java.net.http.HttpClient
@@ -15,7 +16,7 @@ class HeartbeatClient(
     private val logger: Logger
 ) {
 
-    private val json = Json { encodeDefaults = true }
+    private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     private val http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
@@ -24,7 +25,7 @@ class HeartbeatClient(
     // Stores serialised payloads that failed to send; capped at 10 entries (~10 min backlog)
     private val buffer = LinkedBlockingDeque<String>(10)
 
-    fun send(payload: HeartbeatPayload) {
+    fun send(payload: HeartbeatPayload): List<InGameAlert> {
         val body = json.encodeToString(payload)
 
         // Drain any buffered payloads first (oldest first, one attempt each — no retry for stale data)
@@ -34,14 +35,22 @@ class HeartbeatClient(
             if (!sendOnce(item)) {
                 // Ingest still down — re-buffer this item and stop trying
                 buffer.offerFirst(item)
-                bufferPayload(body)  // Also buffer the current payload
-                return
+                bufferPayload(body)
+                return emptyList()
             }
         }
 
-        // Send current payload with up to 2 retry attempts
-        if (!sendWithRetry(body)) {
-            bufferPayload(body)
+        // Send current payload with up to 2 retry attempts; parse in-game alerts from response
+        val (status, responseBody) = sendWithRetry(body)
+        if (status !in 200..299 || responseBody == null) {
+            if (status !in 200..299) bufferPayload(body)
+            return emptyList()
+        }
+
+        return try {
+            json.decodeFromString<HeartbeatResponse>(responseBody).in_game_alerts
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
@@ -55,36 +64,36 @@ class HeartbeatClient(
         logger.fine("clan.me: Heartbeat buffered (${buffer.size} pending)")
     }
 
-    private fun sendWithRetry(body: String): Boolean {
+    private fun sendWithRetry(body: String): Pair<Int, String?> {
         val delaysMs = listOf(0L, 5_000L)
         for ((attempt, delay) in delaysMs.withIndex()) {
             if (delay > 0) {
                 try { Thread.sleep(delay) } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
-                    return false
+                    return Pair(-1, null)
                 }
             }
-            val status = tryPost(body)
+            val (status, responseBody) = tryPost(body)
             when {
-                status == 200 || status == 201 || status == 204 -> return true
+                status in 200..299 -> return Pair(status, responseBody)
                 status == 401 -> {
                     logger.warning("clan.me: Invalid plugin_token — check config.yml")
-                    return false  // Don't retry auth failures
+                    return Pair(status, null)
                 }
                 attempt < delaysMs.size - 1 ->
                     logger.fine("clan.me: Heartbeat attempt ${attempt + 1} failed (HTTP $status), retrying in ${delaysMs[attempt + 1] / 1000}s...")
             }
         }
         logger.warning("clan.me: Heartbeat failed after ${delaysMs.size} attempts")
-        return false
+        return Pair(-1, null)
     }
 
     private fun sendOnce(body: String): Boolean {
-        val status = tryPost(body)
+        val (status, _) = tryPost(body)
         return status in 200..299
     }
 
-    private fun tryPost(body: String): Int {
+    private fun tryPost(body: String): Pair<Int, String?> {
         return try {
             val request = HttpRequest.newBuilder()
                 .uri(URI.create(ingestUrl))
@@ -92,9 +101,10 @@ class HeartbeatClient(
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .timeout(Duration.ofSeconds(10))
                 .build()
-            http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
+            val response = http.send(request, HttpResponse.BodyHandlers.ofString())
+            Pair(response.statusCode(), response.body())
         } catch (_: Exception) {
-            -1
+            Pair(-1, null)
         }
     }
 }

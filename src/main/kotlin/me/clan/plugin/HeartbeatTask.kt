@@ -5,7 +5,8 @@ import java.time.Instant
 
 /**
  * Runs asynchronously on a fixed interval. Collects all metrics, builds the
- * payload, fires in-game operator alerts locally, and POSTs to the ingest service.
+ * payload, POSTs to the ingest service, and broadcasts any in-game alerts
+ * returned in the response to online operators.
  */
 class HeartbeatTask(
     private val plugin: ClanMePlugin,
@@ -33,9 +34,6 @@ class HeartbeatTask(
             val (deathCount, pvpKillCount) = deaths.flushCounts()
             val chatCount    = chat.flushCount()
 
-            // In-game alerts — checks thresholds and schedules a sync task if needed
-            alertManager.checkAndAlert(serverMetrics)
-
             val payload = HeartbeatPayload(
                 plugin_token      = token,
                 timestamp         = Instant.now().toString(),
@@ -50,7 +48,8 @@ class HeartbeatTask(
             )
 
             isFirstHeartbeat = false
-            client.send(payload)
+            val alerts = client.send(payload)
+            alertManager.broadcastAlerts(alerts)
 
         } catch (e: Exception) {
             plugin.logger.warning("clan.me: Heartbeat error — ${e.javaClass.simpleName}: ${e.message}")
