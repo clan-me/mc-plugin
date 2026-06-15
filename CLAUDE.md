@@ -42,7 +42,7 @@ Output: `plugin/build/libs/clanme-plugin-1.0.0.jar`. First run downloads Gradle 
 ```yaml
 plugin_token: "YOUR_PLUGIN_TOKEN_HERE"
 heartbeat_interval_s: 60        # clamped 30–120
-expose_plugins: false
+expose_plugins: true
 in_game_alerts:
   enabled: true                  # master on/off; thresholds are set in the clan.me dashboard
 ingest_url: ""                   # defaults to https://ingest.clan.me/api/v1/ingest/heartbeat

@@ -27,7 +27,7 @@ class HeartbeatTask(
         try {
             val serverMetrics = metrics.collectServerMetrics()
             val players      = metrics.collectPlayers()
-            val pluginList   = if (plugin.config.getBoolean("expose_plugins", false))
+            val pluginList   = if (plugin.config.getBoolean("expose_plugins", true))
                                    metrics.collectPlugins() else null
 
             val sessionList  = sessions.flushSessions()
