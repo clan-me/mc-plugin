@@ -29,6 +29,7 @@ data class ServerMetrics(
     val memory_max_mb: Int,
     val entity_counts: Map<String, Int>,
     val chunk_counts: Map<String, Int>,
+    val players_per_world: Map<String, Int>? = null,
     val gc_pressure_percent: Double? = null,
     val config: ServerConfig
 )

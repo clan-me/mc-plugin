@@ -25,6 +25,7 @@ class MetricsCollector {
             memory_max_mb   = maxMb,
             entity_counts   = Bukkit.getWorlds().associate { it.name to it.entityCount },
             chunk_counts    = Bukkit.getWorlds().associate { it.name to it.loadedChunks.size },
+            players_per_world = Bukkit.getWorlds().associate { it.name to it.players.size },
             gc_pressure_percent = getGcPressure(),
             config  = getServerConfig()
         )
