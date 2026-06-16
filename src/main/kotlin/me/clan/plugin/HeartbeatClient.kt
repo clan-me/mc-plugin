@@ -66,6 +66,8 @@ class HeartbeatClient(
 
     private fun sendWithRetry(body: String): Pair<Int, String?> {
         val delaysMs = listOf(0L, 5_000L)
+        var lastStatus = -1
+        var lastBody: String? = null
         for ((attempt, delay) in delaysMs.withIndex()) {
             if (delay > 0) {
                 try { Thread.sleep(delay) } catch (_: InterruptedException) {
@@ -74,18 +76,23 @@ class HeartbeatClient(
                 }
             }
             val (status, responseBody) = tryPost(body)
+            lastStatus = status
+            lastBody = responseBody
             when {
                 status in 200..299 -> return Pair(status, responseBody)
                 status == 401 -> {
                     logger.warning("clan.me: Invalid plugin_token — check config.yml")
                     return Pair(status, null)
                 }
-                attempt < delaysMs.size - 1 ->
-                    logger.fine("clan.me: Heartbeat attempt ${attempt + 1} failed (HTTP $status), retrying in ${delaysMs[attempt + 1] / 1000}s...")
+                attempt < delaysMs.size - 1 -> {
+                    val preview = responseBody?.take(300) ?: "(no body)"
+                    logger.warning("clan.me: Heartbeat attempt ${attempt + 1} failed (HTTP $status): $preview — retrying in ${delaysMs[attempt + 1] / 1000}s")
+                }
             }
         }
-        logger.warning("clan.me: Heartbeat failed after ${delaysMs.size} attempts")
-        return Pair(-1, null)
+        val preview = lastBody?.take(300) ?: "(no body)"
+        logger.warning("clan.me: Heartbeat failed after ${delaysMs.size} attempts (HTTP $lastStatus): $preview")
+        return Pair(lastStatus, null)
     }
 
     private fun sendOnce(body: String): Boolean {
@@ -103,7 +110,8 @@ class HeartbeatClient(
                 .build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofString())
             Pair(response.statusCode(), response.body())
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logger.warning("clan.me: Heartbeat request error: ${e.javaClass.simpleName}: ${e.message}")
             Pair(-1, null)
         }
     }
