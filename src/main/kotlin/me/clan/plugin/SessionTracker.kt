@@ -54,10 +54,13 @@ class SessionTracker : Listener {
     fun flushSessions(): List<SessionInfo> {
         val result = mutableListOf<SessionInfo>()
 
-        // Drain completed (left) sessions
-        val done = completedSessions.toList()
-        completedSessions.clear()
-        result.addAll(done)
+        // Drain completed (left) sessions atomically — avoids a race where a PlayerQuitEvent
+        // adds to completedSessions between toList() and clear(), silently dropping the session.
+        val iter = completedSessions.iterator()
+        while (iter.hasNext()) {
+            result.add(iter.next())
+            iter.remove()
+        }
 
         // Active sessions — included every heartbeat with left_at = null
         activeSessions.forEach { (uuid, triple) ->

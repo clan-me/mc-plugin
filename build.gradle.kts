@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "me.clan"
-version = "1.0.0"
+version = "1.3.2"
 
 repositories {
     mavenCentral()

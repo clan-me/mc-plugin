@@ -12,7 +12,17 @@ cd plugin && .\gradlew.bat build
 cd plugin && ./gradlew build
 ```
 
-Output: `plugin/build/libs/clanme-plugin-1.0.0.jar`. First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and `/reload confirm` or restart.
+Output: `plugin/build/libs/clanme-plugin-1.3.2.jar`. First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and `/reload confirm` or restart.
+
+## Versioning
+
+Current version: **1.3.2** (in `plugin/build.gradle.kts` and the JAR filename in this file).
+
+Bump the version whenever you change plugin behaviour — before building:
+- **Minor** (`1.x.0`): new feature or new data sent in the heartbeat payload
+- **Patch** (`1.3.x`): bug fix, performance improvement, or config/logging change
+
+Update both `version` in `build.gradle.kts` and the JAR filename reference above.
 
 ## Key constraints
 
@@ -28,13 +38,13 @@ Output: `plugin/build/libs/clanme-plugin-1.0.0.jar`. First run downloads Gradle 
 | `ClanMePlugin.kt` | Main class. Registers `JoinNoticeListener` **first** (before token check — notice must fire even on unconfigured servers), then validates token (early return if blank/placeholder), constructs components, starts `HeartbeatTask`. |
 | `JoinNoticeListener.kt` | Fires on every `PlayerJoinEvent` (1-tick delay): Adventure API privacy notice with clickable link to `/optout`. Registered unconditionally before plugin-token early-return. |
 | `Payload.kt` | `@Serializable` data classes: `HeartbeatPayload`, `ServerMetrics`, `ServerConfig`, `PlayerInfo`, `PluginInfo`, `SessionInfo`. Response types: `HeartbeatResponse`, `InGameAlert`. `SCHEMA_VERSION = 1`. |
-| `MetricsCollector.kt` | `collectServerMetrics()` — memory from `Runtime`, TPS via `Bukkit.getServer().tps`, MSPT via reflection on `getAverageTickTime()`, GC pressure delta via `ManagementFactory`, entity/chunk counts per world. `collectPlayers()` — full player list. `collectPlugins()` — only when `expose_plugins: true`. |
-| `SessionTracker.kt` | Listener for `PlayerJoinEvent`/`PlayerQuitEvent`. Active sessions in `ConcurrentHashMap<UUID, Triple<String, Instant, Boolean>>`. `flushSessions()` returns completed + in-progress and clears the completed queue. `knownUuids` detects first-ever join (`is_new_player`). |
+| `MetricsCollector.kt` | **Two-phase collection.** `collectSyncSnapshot()` must run on the main thread — calls `Bukkit.getWorlds()`, `world.entityCount`, `world.loadedChunks.size`, `world.players`, `Bukkit.getOnlinePlayers()`; returns `SyncSnapshot`. `collectServerMetrics(snapshot)` is async-safe — reads memory/GC/TPS/MSPT directly and merges with the snapshot to build `ServerMetrics`. `collectPlugins()` only when `expose_plugins: true`. Never call `collectSyncSnapshot()` off the main thread. |
+| `SessionTracker.kt` | Listener for `PlayerJoinEvent`/`PlayerQuitEvent`. Active sessions in `ConcurrentHashMap<UUID, Triple<String, Instant, Boolean>>`. `flushSessions()` drains `completedSessions` via iterator removal (not `toList()+clear()` — the iterator approach is atomic per-element, eliminating a race where a quit event between the two calls would silently drop that session). `knownUuids` detects first-ever join (`is_new_player`). |
 | `DeathTracker.kt` | `PlayerDeathEvent` (ignoreCancelled). `AtomicInteger` for deaths + pvpKills. `flushCounts()` resets and returns both. |
 | `ChatTracker.kt` | `AsyncChatEvent` (Paper 1.19+ modern API). `AtomicInteger` counter. `flushCount()` resets and returns. |
 | `InGameAlertManager.kt` | Broadcasts `InGameAlert` messages returned in the heartbeat response to online ops via `Bukkit.getScheduler().runTask()` (main thread). Alert evaluation and cooldowns are server-side; plugin only delivers. |
 | `HeartbeatClient.kt` | POSTs JSON payload. 2-attempt retry with 5s delay. `LinkedBlockingDeque<String>(10)` buffer for failed payloads. 401 skips retry. Returns `List<InGameAlert>` parsed from response body. |
-| `HeartbeatTask.kt` | `BukkitRunnable`. Runs async every `intervalS` seconds (first fire 1s after enable). Collects metrics, flushes trackers, calls `client.send()`, then `alertManager.broadcastAlerts()` with the response. `startup_timestamp` only non-null on first heartbeat (restart detection). |
+| `HeartbeatTask.kt` | `BukkitRunnable`. Runs async every `intervalS` seconds (first fire 1s after enable). **Pattern:** dispatches a `CompletableFuture<SyncSnapshot>` via `Bukkit.getScheduler().runTask()` with a 2s timeout to collect main-thread data first; then builds payload and calls `client.send()` + `alertManager.broadcastAlerts()` on the async thread. `startup_timestamp` only non-null on first heartbeat (restart detection). |
 | `UpdateChecker.kt` | No-op until `modrinthProjectId` is set. Daemon thread, fails silently. |
 
 ## Config (`plugins/clan_me/config.yml`)

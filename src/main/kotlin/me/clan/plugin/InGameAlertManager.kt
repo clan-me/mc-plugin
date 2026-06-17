@@ -14,20 +14,23 @@ class InGameAlertManager(private val plugin: ClanMePlugin) {
         if (!plugin.config.getBoolean("in_game_alerts.enabled", true)) return
         if (alerts.isEmpty()) return
 
-        val ops = Bukkit.getOnlinePlayers().filter { it.isOp }
-        if (ops.isEmpty()) return
-
-        for (alert in alerts) {
+        // Build components off the main thread; player lookup and sendMessage happen inside runTask.
+        val components = alerts.map { alert ->
             val color = when (alert.color) {
                 "red"   -> NamedTextColor.RED
                 "gold"  -> NamedTextColor.GOLD
                 "green" -> NamedTextColor.GREEN
                 else    -> NamedTextColor.YELLOW
             }
-            val component = Component.text("[clan.me] ${alert.message}").color(color)
-            Bukkit.getScheduler().runTask(plugin, Runnable {
-                ops.forEach { it.sendMessage(component) }
-            })
+            Component.text("[clan.me] ${alert.message}").color(color)
         }
+
+        Bukkit.getScheduler().runTask(plugin, Runnable {
+            val ops = Bukkit.getOnlinePlayers().filter { it.isOp }
+            if (ops.isEmpty()) return@Runnable
+            for (component in components) {
+                ops.forEach { it.sendMessage(component) }
+            }
+        })
     }
 }

@@ -5,16 +5,43 @@ import org.bukkit.Difficulty
 import java.lang.management.ManagementFactory
 import java.util.concurrent.atomic.AtomicLong
 
+/** Snapshot of Bukkit world/player state collected on the main thread. */
+data class SyncSnapshot(
+    val entityCounts: Map<String, Int>,
+    val chunkCounts: Map<String, Int>,
+    val playersPerWorld: Map<String, Int>,
+    val defaultWorldDifficulty: String,
+    val defaultWorldPvp: Boolean,
+    val players: List<PlayerInfo>
+)
+
 class MetricsCollector {
 
     // Track GC time between heartbeats to calculate pressure %
     private val lastGcTimeMs = AtomicLong(0L)
     private val lastSampleTimeMs = AtomicLong(System.currentTimeMillis())
 
-    fun collectServerMetrics(): ServerMetrics {
+    /** Must be called on the main thread — snapshots all Bukkit world and player state. */
+    fun collectSyncSnapshot(): SyncSnapshot {
+        val worlds = Bukkit.getWorlds()
+        val defaultWorld = worlds.firstOrNull()
+        val players = Bukkit.getOnlinePlayers().map { PlayerInfo(it.uniqueId.toString(), it.name) }
+        return SyncSnapshot(
+            entityCounts = worlds.associate { it.name to it.entityCount },
+            chunkCounts = worlds.associate { it.name to it.loadedChunks.size },
+            playersPerWorld = worlds.associate { it.name to it.players.size },
+            defaultWorldDifficulty = (defaultWorld?.difficulty ?: Difficulty.NORMAL).name.lowercase(),
+            defaultWorldPvp = defaultWorld?.pvp ?: true,
+            players = players
+        )
+    }
+
+    /** Safe to call from any thread — uses snapshot for world data, reads thread-safe server properties directly. */
+    fun collectServerMetrics(snapshot: SyncSnapshot): ServerMetrics {
         val rt = Runtime.getRuntime()
         val usedMb = ((rt.totalMemory() - rt.freeMemory()) / 1_048_576L).toInt()
         val maxMb = (rt.maxMemory() / 1_048_576L).toInt()
+        val server = Bukkit.getServer()
 
         return ServerMetrics(
             tps_1m  = getTps(0),
@@ -23,16 +50,20 @@ class MetricsCollector {
             mspt    = getMspt(),
             memory_used_mb  = usedMb,
             memory_max_mb   = maxMb,
-            entity_counts   = Bukkit.getWorlds().associate { it.name to it.entityCount },
-            chunk_counts    = Bukkit.getWorlds().associate { it.name to it.loadedChunks.size },
-            players_per_world = Bukkit.getWorlds().associate { it.name to it.players.size },
+            entity_counts   = snapshot.entityCounts,
+            chunk_counts    = snapshot.chunkCounts,
+            players_per_world = snapshot.playersPerWorld,
             gc_pressure_percent = getGcPressure(),
-            config  = getServerConfig()
+            config  = ServerConfig(
+                difficulty = snapshot.defaultWorldDifficulty,
+                pvp = snapshot.defaultWorldPvp,
+                default_game_mode = server.defaultGameMode.name.lowercase(),
+                view_distance = server.viewDistance,
+                simulation_distance = try { server.simulationDistance } catch (_: Throwable) { server.viewDistance },
+                online_mode = server.onlineMode
+            )
         )
     }
-
-    fun collectPlayers(): List<PlayerInfo> =
-        Bukkit.getOnlinePlayers().map { PlayerInfo(it.uniqueId.toString(), it.name) }
 
     fun collectPlugins(): List<PluginInfo> =
         Bukkit.getPluginManager().plugins.map { PluginInfo(it.name, it.description.version) }
@@ -61,18 +92,5 @@ class MetricsCollector {
         return if (elapsed > 0 && delta >= 0)
             (delta.toDouble() / elapsed * 100.0).coerceIn(0.0, 100.0)
         else null
-    }
-
-    private fun getServerConfig(): ServerConfig {
-        val server = Bukkit.getServer()
-        val defaultWorld = Bukkit.getWorlds().firstOrNull()
-        return ServerConfig(
-            difficulty = (defaultWorld?.difficulty ?: Difficulty.NORMAL).name.lowercase(),
-            pvp = defaultWorld?.pvp ?: true,
-            default_game_mode = server.defaultGameMode.name.lowercase(),
-            view_distance = server.viewDistance,
-            simulation_distance = try { server.simulationDistance } catch (_: Throwable) { server.viewDistance },
-            online_mode = server.onlineMode
-        )
     }
 }
