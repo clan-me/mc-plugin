@@ -1,6 +1,6 @@
 # clan.me Analytics Plugin
 
-The official plugin for [clan.me](https://clan.me) — a server analytics and discovery platform for Minecraft.
+The official plugin for [clan.me](https://clan.me), a server analytics and discovery platform for Minecraft.
 
 Install the plugin to unlock a full analytics dashboard for your server: TPS history, memory usage, player sessions, retention, entity counts, and more. Alerts are delivered to email, Discord webhooks, browser push notifications, and in-game.
 
@@ -65,7 +65,7 @@ Player data is subject to the [clan.me privacy policy](https://clan.me/privacy).
 
 ## Alerts
 
-The plugin delivers in-game alerts to online server operators when thresholds are breached (TPS drop, memory pressure, entity spike, etc.). Alert types and thresholds are configured in the clan.me dashboard under **Settings → Alerts** — no config file changes needed.
+The plugin delivers in-game alerts to online server operators when thresholds are breached (TPS drop, memory pressure, entity spike, etc.). Alert types and thresholds are configured in the clan.me dashboard under **Settings → Alerts**. No config file changes needed.
 
 ## Building from source
 
@@ -85,4 +85,4 @@ On Windows use `.\gradlew.bat` instead of `./gradlew`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
