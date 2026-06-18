@@ -1,0 +1,16 @@
+# clan.me Plugin Configuration
+# Get your plugin token from https://clan.me/dashboard
+plugin_token: "YOUR_PLUGIN_TOKEN_HERE"
+
+# How often to send data to clan.me (seconds, 30-120)
+heartbeat_interval_s: 60
+
+# Whether to include your plugin list in heartbeats (owner-only, never public)
+expose_plugins: true
+
+# In-game alerts broadcast to online operators via the heartbeat response
+in_game_alerts:
+  enabled: true
+
+# Advanced: override the ingest endpoint (leave blank to use production)
+ingest_url: ""
