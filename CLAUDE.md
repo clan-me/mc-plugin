@@ -5,14 +5,35 @@ Paper plugin patterns. Read alongside the root `CLAUDE.md`.
 ## Build
 
 ```bash
-# Windows
+# Paper JAR (default)
 cd plugin && .\gradlew.bat build
+# Output: build/libs/clanme-plugin-paper-1.3.2.jar
 
-# Mac/Linux
-cd plugin && ./gradlew build
+# Spigot JAR
+cd plugin && .\gradlew.bat build -Ptarget=spigot
+# Output: build/libs/clanme-plugin-spigot-1.3.2.jar
 ```
 
-Output: `plugin/build/libs/clanme-plugin-1.3.2.jar`. First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and `/reload confirm` or restart.
+Note: `build/libs/clanme-plugin-1.3.2.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
+
+First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and restart.
+
+## Source structure
+
+```
+src/
+  main/kotlin/me/clan/plugin/    ← 8 shared files (all platforms)
+  paper/kotlin/me/clan/plugin/   ← 3 Paper-specific files (Adventure API, AsyncChatEvent)
+  spigot/kotlin/me/clan/plugin/  ← 3 Spigot equivalents (§-colour codes, AsyncPlayerChatEvent)
+```
+
+The `build.gradle.kts` `buildTarget` property (`paper` default, `spigot` via `-Ptarget=spigot`) selects which platform source dir is added alongside `src/main/kotlin`. Never put platform-specific APIs in `src/main/kotlin`.
+
+**Spigot vs Paper differences:**
+- `ChatTracker`: `AsyncChatEvent` (Paper) vs `AsyncPlayerChatEvent` (Spigot)
+- `JoinNoticeListener`: Adventure `Component` with clickable link (Paper) vs plain `player.sendMessage()` with §-codes (Spigot)
+- `InGameAlertManager`: Adventure `NamedTextColor` (Paper) vs `§c/§6/§a/§e` prefix strings (Spigot)
+- MSPT: null on Spigot (`getAverageTickTime()` is Paper-only); TPS works on both via reflection
 
 ## Versioning
 

@@ -27,7 +27,7 @@ class MetricsCollector {
         val defaultWorld = worlds.firstOrNull()
         val players = Bukkit.getOnlinePlayers().map { PlayerInfo(it.uniqueId.toString(), it.name) }
         return SyncSnapshot(
-            entityCounts = worlds.associate { it.name to it.entityCount },
+            entityCounts = worlds.associate { it.name to it.entities.size },
             chunkCounts = worlds.associate { it.name to it.loadedChunks.size },
             playersPerWorld = worlds.associate { it.name to it.players.size },
             defaultWorldDifficulty = (defaultWorld?.difficulty ?: Difficulty.NORMAL).name.lowercase(),
@@ -71,9 +71,10 @@ class MetricsCollector {
     // --- private helpers ---
 
     private fun getTps(index: Int): Double? = try {
-        Bukkit.getServer().tps[index]
-            .coerceAtMost(20.0)
-            .takeUnless { it.isNaN() || it < 0 }
+        val m = Bukkit.getServer().javaClass.getMethod("getTPS")
+        @Suppress("UNCHECKED_CAST")
+        val arr = m.invoke(Bukkit.getServer()) as? DoubleArray
+        arr?.getOrNull(index)?.coerceAtMost(20.0)?.takeUnless { it.isNaN() || it < 0 }
     } catch (_: Throwable) { null }
 
     private fun getMspt(): Double? = try {

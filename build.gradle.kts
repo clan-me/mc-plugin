@@ -7,15 +7,33 @@ plugins {
 group = "me.clan"
 version = "1.3.2"
 
+// Build with:  .\gradlew.bat build              → Paper JAR (default)
+//              .\gradlew.bat build -Ptarget=spigot → Spigot JAR
+val buildTarget = (project.findProperty("target") as? String) ?: "paper"
+
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+    if (buildTarget == "spigot") {
+        compileOnly("org.spigotmc:spigot-api:1.21.1-R0.1-SNAPSHOT")
+    } else {
+        compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
+    }
     implementation(kotlin("stdlib"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+}
+
+sourceSets {
+    main {
+        kotlin {
+            // Shared code + platform-specific source dir (paper/ or spigot/)
+            srcDirs("src/main/kotlin", "src/$buildTarget/kotlin")
+        }
+    }
 }
 
 java {
@@ -34,6 +52,7 @@ tasks {
     }
     shadowJar {
         archiveClassifier.set("")
+        archiveFileName.set("clanme-plugin-${buildTarget}-${project.version}.jar")
     }
     build {
         dependsOn(shadowJar)
