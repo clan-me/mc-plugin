@@ -14,7 +14,7 @@ cd plugin && .\gradlew.bat build -Ptarget=spigot
 # Output: build/libs/clanme-plugin-spigot-1.3.3.jar
 ```
 
-Note: `build/libs/clanme-plugin-1.3.2.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
+Note: `build/libs/clanme-plugin-1.3.3.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
 
 First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and restart.
 
@@ -33,7 +33,7 @@ The `build.gradle.kts` `buildTarget` property (`paper` default, `spigot` via `-P
 - `ChatTracker`: `AsyncChatEvent` (Paper) vs `AsyncPlayerChatEvent` (Spigot)
 - `JoinNoticeListener`: Adventure `Component` with clickable link (Paper) vs plain `player.sendMessage()` with §-codes (Spigot)
 - `InGameAlertManager`: Adventure `NamedTextColor` (Paper) vs `§c/§6/§a/§e` prefix strings (Spigot)
-- MSPT: null on Spigot (`getAverageTickTime()` is Paper-only); TPS works on both via reflection
+- MSPT: null on Spigot (`getAverageTickTime()` is Paper-only); TPS works on both. `MetricsCollector.getTps()` tries the Bukkit `getTPS()` API first, then falls back to the NMS `MinecraftServer.recentTps` field (reflection, walks the class hierarchy) for older Spigot builds that predate the API. There is no NMS fallback for MSPT — it stays Paper-exclusive. The Paper-vs-Spigot data difference (MSPT only) is documented for users in the `supported-server-software` Help Center article.
 
 ## Versioning
 
