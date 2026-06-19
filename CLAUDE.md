@@ -7,11 +7,11 @@ Paper plugin patterns. Read alongside the root `CLAUDE.md`.
 ```bash
 # Paper JAR (default)
 cd plugin && .\gradlew.bat build
-# Output: build/libs/clanme-plugin-paper-1.3.2.jar
+# Output: build/libs/clanme-plugin-paper-1.3.3.jar
 
 # Spigot JAR
 cd plugin && .\gradlew.bat build -Ptarget=spigot
-# Output: build/libs/clanme-plugin-spigot-1.3.2.jar
+# Output: build/libs/clanme-plugin-spigot-1.3.3.jar
 ```
 
 Note: `build/libs/clanme-plugin-1.3.2.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
@@ -37,7 +37,7 @@ The `build.gradle.kts` `buildTarget` property (`paper` default, `spigot` via `-P
 
 ## Versioning
 
-Current version: **1.3.2** (in `plugin/build.gradle.kts` and the JAR filename in this file).
+Current version: **1.3.3** (in `plugin/build.gradle.kts` and the JAR filename in this file).
 
 Bump the version whenever you change plugin behaviour — before building:
 - **Minor** (`1.x.0`): new feature or new data sent in the heartbeat payload

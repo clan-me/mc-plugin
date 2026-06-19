@@ -70,12 +70,31 @@ class MetricsCollector {
 
     // --- private helpers ---
 
-    private fun getTps(index: Int): Double? = try {
-        val m = Bukkit.getServer().javaClass.getMethod("getTPS")
-        @Suppress("UNCHECKED_CAST")
-        val arr = m.invoke(Bukkit.getServer()) as? DoubleArray
-        arr?.getOrNull(index)?.coerceAtMost(20.0)?.takeUnless { it.isNaN() || it < 0 }
-    } catch (_: Throwable) { null }
+    private fun getTps(index: Int): Double? {
+        // Standard path: Bukkit getTPS() API (Paper + Spigot 1.15+)
+        try {
+            val m = Bukkit.getServer().javaClass.getMethod("getTPS")
+            @Suppress("UNCHECKED_CAST")
+            val arr = m.invoke(Bukkit.getServer()) as? DoubleArray
+            val v = arr?.getOrNull(index)?.coerceAtMost(20.0)?.takeUnless { it.isNaN() || it < 0 }
+            if (v != null) return v
+        } catch (_: Throwable) {}
+        // Fallback: NMS MinecraftServer.recentTps field (older Spigot builds)
+        return try {
+            val nmsServer = Bukkit.getServer().javaClass.getMethod("getServer")
+                .invoke(Bukkit.getServer()) ?: return null
+            var cls: Class<*>? = nmsServer.javaClass
+            var field: java.lang.reflect.Field? = null
+            while (cls != null && field == null) {
+                field = try { cls.getDeclaredField("recentTps") } catch (_: NoSuchFieldException) { null }
+                cls = cls.superclass
+            }
+            field?.isAccessible = true
+            @Suppress("UNCHECKED_CAST")
+            val arr = field?.get(nmsServer) as? DoubleArray
+            arr?.getOrNull(index)?.coerceAtMost(20.0)?.takeUnless { it.isNaN() || it < 0 }
+        } catch (_: Throwable) { null }
+    }
 
     private fun getMspt(): Double? = try {
         // Paper exposes getAverageTickTime() — gracefully null on Spigot
