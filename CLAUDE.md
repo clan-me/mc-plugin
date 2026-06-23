@@ -7,14 +7,14 @@ Paper plugin patterns. Read alongside the root `CLAUDE.md`.
 ```bash
 # Paper JAR (default)
 cd plugin && .\gradlew.bat build
-# Output: build/libs/clanme-plugin-paper-1.3.3.jar
+# Output: build/libs/clanme-plugin-paper-1.4.0.jar
 
 # Spigot JAR
 cd plugin && .\gradlew.bat build -Ptarget=spigot
-# Output: build/libs/clanme-plugin-spigot-1.3.3.jar
+# Output: build/libs/clanme-plugin-spigot-1.4.0.jar
 ```
 
-Note: `build/libs/clanme-plugin-1.3.3.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
+Note: `build/libs/clanme-plugin-1.4.0.jar` (thin, ~89KB) also appears as a side-artifact of Gradle's `jar` task. Ignore it — distribute the fat JARs above.
 
 First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to server's `plugins/` folder and restart.
 
@@ -22,7 +22,7 @@ First run downloads Gradle 8.8 + Kotlin compiler (~150MB, cached). Copy JAR to s
 
 ```
 src/
-  main/kotlin/me/clan/plugin/    ← 8 shared files (all platforms)
+  main/kotlin/me/clan/plugin/    ← 9 shared files (all platforms)
   paper/kotlin/me/clan/plugin/   ← 3 Paper-specific files (Adventure API, AsyncChatEvent)
   spigot/kotlin/me/clan/plugin/  ← 3 Spigot equivalents (§-colour codes, AsyncPlayerChatEvent)
 ```
@@ -37,7 +37,7 @@ The `build.gradle.kts` `buildTarget` property (`paper` default, `spigot` via `-P
 
 ## Versioning
 
-Current version: **1.3.3** (in `plugin/build.gradle.kts` and the JAR filename in this file).
+Current version: **1.4.0** (in `plugin/build.gradle.kts` and the JAR filename in this file).
 
 Bump the version whenever you change plugin behaviour — before building:
 - **Minor** (`1.x.0`): new feature or new data sent in the heartbeat payload
@@ -59,7 +59,8 @@ Update both `version` in `build.gradle.kts` and the JAR filename reference above
 | `ClanMePlugin.kt` | Main class. Registers `JoinNoticeListener` **first** (before token check — notice must fire even on unconfigured servers), then validates token (early return if blank/placeholder), constructs components, starts `HeartbeatTask`. |
 | `JoinNoticeListener.kt` | Fires on every `PlayerJoinEvent` (1-tick delay): Adventure API privacy notice with clickable link to `/optout`. Registered unconditionally before plugin-token early-return. |
 | `Payload.kt` | `@Serializable` data classes: `HeartbeatPayload`, `ServerMetrics`, `ServerConfig`, `PlayerInfo`, `PluginInfo`, `SessionInfo`. Response types: `HeartbeatResponse`, `InGameAlert`. `SCHEMA_VERSION = 1`. |
-| `MetricsCollector.kt` | **Two-phase collection.** `collectSyncSnapshot()` must run on the main thread — calls `Bukkit.getWorlds()`, `world.entityCount`, `world.loadedChunks.size`, `world.players`, `Bukkit.getOnlinePlayers()`; returns `SyncSnapshot`. `collectServerMetrics(snapshot)` is async-safe — reads memory/GC/TPS/MSPT directly and merges with the snapshot to build `ServerMetrics`. `collectPlugins()` only when `expose_plugins: true`. Never call `collectSyncSnapshot()` off the main thread. |
+| `MetricsCollector.kt` | **Two-phase collection.** `collectSyncSnapshot()` must run on the main thread — calls `Bukkit.getWorlds()`, `world.entityCount`, `world.loadedChunks.size`, `world.players`, `Bukkit.getOnlinePlayers()`; returns `SyncSnapshot`. `collectServerMetrics(snapshot)` is async-safe — reads memory/GC/TPS/MSPT directly, then overlays spark enrichment (TPS/MSPT/CPU/percentiles) if `SparkBridge` is provided; builds `ServerMetrics`. `collectPlugins()` only when `expose_plugins: true`. Never call `collectSyncSnapshot()` off the main thread. |
+| `SparkBridge.kt` | **Only file allowed to import `me.lucko.spark.api.*`**. Constructed only when `server.pluginManager.getPlugin("spark") != null` (in `ClanMePlugin`). `collect()` returns `SparkMetrics?` (null on any error). Wraps all spark calls in `try/catch Throwable` so a spark version mismatch or API error is silently swallowed. Fields: `tps1m/5m/15m` (capped at 20.0), `msptMean`, `msptP95`, `msptP99`, `cpuSystemPercent` (0–100). |
 | `SessionTracker.kt` | Listener for `PlayerJoinEvent`/`PlayerQuitEvent`. Active sessions in `ConcurrentHashMap<UUID, Triple<String, Instant, Boolean>>`. `flushSessions()` drains `completedSessions` via iterator removal (not `toList()+clear()` — the iterator approach is atomic per-element, eliminating a race where a quit event between the two calls would silently drop that session). `knownUuids` detects first-ever join (`is_new_player`). |
 | `DeathTracker.kt` | `PlayerDeathEvent` (ignoreCancelled). `AtomicInteger` for deaths + pvpKills. `flushCounts()` resets and returns both. |
 | `ChatTracker.kt` | `AsyncChatEvent` (Paper 1.19+ modern API). `AtomicInteger` counter. `flushCount()` resets and returns. |

@@ -32,7 +32,20 @@ class ClanMePlugin : JavaPlugin() {
         val ingestUrl  = config.getString("ingest_url", "").takeIf { !it.isNullOrBlank() }
             ?: "https://ingest.clan.me/api/v1/ingest/heartbeat"
 
-        val metrics  = MetricsCollector()
+        // Detect spark before constructing SparkBridge — the guard prevents NoClassDefFoundError
+        // on servers without spark (JVM only loads SparkBridge's class when instantiated).
+        // Two paths: spark as a standalone plugin, or spark bundled into Paper (1.21+).
+        // Class.forName avoids importing spark types here, preserving classloader isolation.
+        val sparkAvailable = server.pluginManager.getPlugin("spark") != null ||
+            try { Class.forName("me.lucko.spark.api.SparkProvider"); true } catch (_: Throwable) { false }
+        val sparkBridge: SparkBridge? = if (sparkAvailable) {
+            logger.info("clan.me: spark detected — using spark metrics")
+            SparkBridge()
+        } else {
+            null
+        }
+
+        val metrics  = MetricsCollector(sparkBridge)
         val sessions = SessionTracker()
         val deaths   = DeathTracker()
         val chat     = ChatTracker()

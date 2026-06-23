@@ -44,6 +44,10 @@ data class ServerMetrics(
     val chunk_counts: Map<String, Int>,
     val players_per_world: Map<String, Int>? = null,
     val gc_pressure_percent: Double? = null,
+    val cpu_system_percent: Double? = null,
+    val mspt_p95: Double? = null,
+    val mspt_p99: Double? = null,
+    val metrics_source: String? = null,
     val config: ServerConfig
 )
 

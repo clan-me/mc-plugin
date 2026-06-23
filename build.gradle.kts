@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "me.clan"
-version = "1.3.3"
+version = "1.4.0"
 
 // Build with:  .\gradlew.bat build              → Paper JAR (default)
 //              .\gradlew.bat build -Ptarget=spigot → Spigot JAR
@@ -15,6 +15,7 @@ repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://hub.spigotmc.org/nexus/content/repositories/snapshots/")
+    maven("https://repo.lucko.me/")
 }
 
 dependencies {
@@ -23,6 +24,7 @@ dependencies {
     } else {
         compileOnly("io.papermc.paper:paper-api:1.21.1-R0.1-SNAPSHOT")
     }
+    compileOnly("me.lucko:spark-api:0.1-SNAPSHOT")
     implementation(kotlin("stdlib"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
 }

@@ -6,3 +6,4 @@ description: Server analytics dashboard by clan.me
 authors:
   - clan.me
 website: https://clan.me
+softdepend: [spark]

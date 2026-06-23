@@ -15,7 +15,7 @@ data class SyncSnapshot(
     val players: List<PlayerInfo>
 )
 
-class MetricsCollector {
+class MetricsCollector(private val sparkBridge: SparkBridge? = null) {
 
     // Track GC time between heartbeats to calculate pressure %
     private val lastGcTimeMs = AtomicLong(0L)
@@ -43,17 +43,32 @@ class MetricsCollector {
         val maxMb = (rt.maxMemory() / 1_048_576L).toInt()
         val server = Bukkit.getServer()
 
+        // Collect native values first
+        val nativeTps1m  = getTps(0)
+        val nativeTps5m  = getTps(1)
+        val nativeTps15m = getTps(2)
+        val nativeMspt   = getMspt()
+
+        // Attempt spark enrichment — stays null on servers without spark
+        val spark = sparkBridge?.collect()
+
+        val metricsSource = if (spark != null) "spark" else "native"
+
         return ServerMetrics(
-            tps_1m  = getTps(0),
-            tps_5m  = getTps(1),
-            tps_15m = getTps(2),
-            mspt    = getMspt(),
+            tps_1m  = spark?.tps1m  ?: nativeTps1m,
+            tps_5m  = spark?.tps5m  ?: nativeTps5m,
+            tps_15m = spark?.tps15m ?: nativeTps15m,
+            mspt    = spark?.msptMean ?: nativeMspt,
             memory_used_mb  = usedMb,
             memory_max_mb   = maxMb,
             entity_counts   = snapshot.entityCounts,
             chunk_counts    = snapshot.chunkCounts,
             players_per_world = snapshot.playersPerWorld,
             gc_pressure_percent = getGcPressure(),
+            cpu_system_percent = spark?.cpuSystemPercent,
+            mspt_p95 = spark?.msptP95,
+            mspt_p99 = spark?.msptP99,
+            metrics_source = metricsSource,
             config  = ServerConfig(
                 difficulty = snapshot.defaultWorldDifficulty,
                 pvp = snapshot.defaultWorldPvp,
