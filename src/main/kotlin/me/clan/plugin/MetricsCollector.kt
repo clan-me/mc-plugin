@@ -15,7 +15,13 @@ data class SyncSnapshot(
     val players: List<PlayerInfo>
 )
 
-class MetricsCollector(private val sparkBridge: SparkBridge? = null) {
+class MetricsCollector(
+    private val sparkBridge: SparkBridge? = null,
+    // Computed once at startup (config files don't change at runtime) —
+    // see ProxyDetector. Cached here so collectServerMetrics() stays
+    // async-safe (no Bukkit/file I/O on the async heartbeat thread).
+    private val behindProxy: Boolean = false,
+) {
 
     // Track GC time between heartbeats to calculate pressure %
     private val lastGcTimeMs = AtomicLong(0L)
@@ -75,7 +81,8 @@ class MetricsCollector(private val sparkBridge: SparkBridge? = null) {
                 default_game_mode = server.defaultGameMode.name.lowercase(),
                 view_distance = server.viewDistance,
                 simulation_distance = try { server.simulationDistance } catch (_: Throwable) { server.viewDistance },
-                online_mode = server.onlineMode
+                online_mode = server.onlineMode,
+                behind_proxy = behindProxy
             )
         )
     }

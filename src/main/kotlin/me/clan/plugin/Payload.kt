@@ -58,7 +58,12 @@ data class ServerConfig(
     val default_game_mode: String,
     val view_distance: Int,
     val simulation_distance: Int,
-    val online_mode: Boolean
+    val online_mode: Boolean,
+    // Added in v1.5.0 for BungeeCord/Velocity network support. Defaults to
+    // false and SCHEMA_VERSION stays unchanged — encodeDefaults=true always
+    // sends it, and the ingest's zod schema treats it as optional, so old and
+    // new plugin/ingest combinations all validate fine.
+    val behind_proxy: Boolean = false
 )
 
 @Serializable

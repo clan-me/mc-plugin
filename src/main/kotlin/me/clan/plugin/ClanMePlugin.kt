@@ -45,7 +45,13 @@ class ClanMePlugin : JavaPlugin() {
             null
         }
 
-        val metrics  = MetricsCollector(sparkBridge)
+        // Detected once at startup — spigot.yml/paper-global.yml don't change at runtime.
+        val behindProxy = ProxyDetector.detect(dataFolder)
+        if (behindProxy) {
+            logger.info("clan.me: detected BungeeCord/Velocity proxy — online-mode=false will report as \"via proxy\"")
+        }
+
+        val metrics  = MetricsCollector(sparkBridge, behindProxy)
         val sessions = SessionTracker()
         val deaths   = DeathTracker()
         val chat     = ChatTracker()

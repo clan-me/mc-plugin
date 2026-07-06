@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "me.clan"
-version = "1.4.0"
+version = "1.5.0"
 
 // Build with:  .\gradlew.bat build              → Paper JAR (default)
 //              .\gradlew.bat build -Ptarget=spigot → Spigot JAR
