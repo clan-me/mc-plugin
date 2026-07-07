@@ -70,8 +70,8 @@ class ClanMePlugin : JavaPlugin() {
 
         logger.info("clan.me plugin enabled — token: ${token.take(8)}..., interval: ${intervalS}s, ingest: $ingestUrl")
 
-        // Version check — no-op until Modrinth project ID is set
-        UpdateChecker(description.version, logger).checkAsync()
+        // Version check against the published Modrinth listing (modrinth.com/plugin/clan-me)
+        UpdateChecker(description.version, logger, "clan-me").checkAsync()
     }
 
     override fun onDisable() {
